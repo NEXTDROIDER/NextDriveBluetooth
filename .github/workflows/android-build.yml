@@ -72,6 +72,30 @@ jobs:
                 sha: context.sha
               });
             }
+      - name: Delete previous rolling Debug release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            try {
+              const release = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag: 'latest'
+              });
+              await github.rest.repos.deleteRelease({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: release.data.id
+              });
+              core.info('Deleted previous Latest Debug build release.');
+            } catch (error) {
+              if (error.status === 404) {
+                core.info('No previous rolling release found; will create it.');
+              } else {
+                throw error;
+              }
+            }
       - name: Publish rolling Debug release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
