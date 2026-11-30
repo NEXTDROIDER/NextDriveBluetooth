@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
     private val bg = Color.rgb(10, 10, 11)          // #0A0A0B
     private val surface = Color.rgb(18, 18, 21)      // #121215
     private val line = Color.rgb(38, 38, 42)
-    private val text = Color.rgb(235, 235, 238)
+    private val primaryText = Color.rgb(235, 235, 238)
     private val muted = Color.rgb(113, 113, 122)     // #71717A
     private val accent = Color.rgb(184, 196, 151)    // restrained sage
     private val accentText = Color.rgb(16, 18, 14)
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             text = "NEXTDRIVE"
             textSize = 22f
             letterSpacing = -0.04f
-            setTextColor(text)
+            setTextColor(primaryText)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         header.addView(brand, LinearLayout.LayoutParams(0, dp(36), 1f))
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
 
     private fun sectionTitle(parent: LinearLayout, title: String, detail: String) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        row.addView(label(title, 11, text).apply {
+        row.addView(label(title, 11, primaryText).apply {
             letterSpacing = 0.10f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
 
     override fun onError(message: String) = runOnUiThread {
         status.text = "Connection error"
-        status.setTextColor(text)
+        status.setTextColor(primaryText)
         statusDot.background = rounded(muted, 50)
         toast(message)
     }
@@ -285,7 +285,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         letterSpacing = if (caption == "STOP") 0.08f else 0f
         isAllCaps = false
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(if (caption == "STOP") text else muted)
+        setTextColor(if (caption == "STOP") primaryText else muted)
         background = rounded(surface, 14, line, 1)
         minHeight = 0
         minWidth = 0
