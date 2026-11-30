@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             text = "Drive."
             textSize = 38f
             letterSpacing = -0.045f
-            setTextColor(text)
+            setTextColor(primaryText)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         })
         addSpace(root, 20)
@@ -296,7 +296,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         text = caption
         textSize = 20f
         isAllCaps = false
-        setTextColor(text)
+        setTextColor(primaryText)
         background = rounded(bg, 12, line, 1)
         minHeight = 0
         minWidth = 0
