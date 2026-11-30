@@ -381,41 +381,47 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         dialog.show()
     }
 
-    // Best-effort guess based on the Bluetooth name and advertised class.
-    // It is only a hint: Bluetooth metadata may be missing or incorrect.
+    // Prefer the Bluetooth Class of Device (CoD) metadata when available.
+    // Device names are only a fallback because names can be misleading.
     private fun guessDeviceType(name: String, bluetoothClass: BluetoothClass?): DeviceGuess {
         val n = name.lowercase()
-        when {
-            listOf("hc-05", "hc-06", "hc06", "hc05", "arduino", "esp32", "esp8266",
-                "robot", "robocode", "rc car", "controller", "gamepad", "joystick").any { n.contains(it) } ->
-                return DeviceGuess("Robot / car controller", "gamepad")
-            listOf("car audio", "car kit", "automotive").any { n.contains(it) } ->
-                return DeviceGuess("Car audio", "bluetooth_audio")
-            listOf("buds", "earbud", "headphone", "headset", "airpods", "enco").any { n.contains(it) } ->
-                return DeviceGuess("Headphones", "headset")
-            listOf("speaker", "soundbar", "sound bar", "jbl", "sony srs").any { n.contains(it) } ->
-                return DeviceGuess("Speaker / audio", "speaker")
-            listOf("tv", "television", "bravia", "kd-", "lg sn", "soundbar").any { n.contains(it) } ->
-                return DeviceGuess("TV / home audio", "tv")
-            listOf("desktop", "laptop", "pc", "windows", "macbook", "notebook").any { n.contains(it) } ->
-                return DeviceGuess("Computer", "computer")
-            listOf("phone", "pixel", "iphone", "xperia", "oppo", "samsung", "redmi", "mi ").any { n.contains(it) } ->
-                return DeviceGuess("Phone", "phone_android")
-            listOf("watch", "band", "fit", "wearable").any { n.contains(it) } ->
-                return DeviceGuess("Wearable", "watch")
+
+        // Explicit controller/module names are useful exceptions: many HC-05/HC-06
+        // modules advertise a generic Peripheral class rather than a car controller.
+        if (listOf("hc-05", "hc-06", "hc06", "hc05", "arduino", "esp32", "esp8266",
+                "rc car", "controller", "gamepad", "joystick").any { n.contains(it) }) {
+            return DeviceGuess("Robot / car controller", "gamepad")
         }
 
         val major = try { bluetoothClass?.majorDeviceClass } catch (_: SecurityException) { null }
-        return when (major) {
-            BluetoothClass.Device.Major.COMPUTER -> DeviceGuess("Computer", "computer")
-            BluetoothClass.Device.Major.PHONE -> DeviceGuess("Phone", "phone_android")
-            BluetoothClass.Device.Major.AUDIO_VIDEO -> DeviceGuess("Audio / video", "bluetooth_audio")
-            BluetoothClass.Device.Major.PERIPHERAL -> DeviceGuess("Peripheral / controller", "gamepad")
-            BluetoothClass.Device.Major.IMAGING -> DeviceGuess("Printer / imaging", "local_printshop")
-            BluetoothClass.Device.Major.NETWORKING -> DeviceGuess("Network device", "devices_other")
-            BluetoothClass.Device.Major.WEARABLE -> DeviceGuess("Wearable", "watch")
-            BluetoothClass.Device.Major.TOY -> DeviceGuess("Toy", "toys")
-            BluetoothClass.Device.Major.HEALTH -> DeviceGuess("Health device", "memory")
+        when (major) {
+            BluetoothClass.Device.Major.COMPUTER -> return DeviceGuess("Computer", "computer")
+            BluetoothClass.Device.Major.PHONE -> return DeviceGuess("Phone", "phone_android")
+            BluetoothClass.Device.Major.AUDIO_VIDEO -> return DeviceGuess("Audio / video", "bluetooth_audio")
+            BluetoothClass.Device.Major.PERIPHERAL -> return DeviceGuess("Peripheral", "devices_other")
+            BluetoothClass.Device.Major.IMAGING -> return DeviceGuess("Printer / imaging", "local_printshop")
+            BluetoothClass.Device.Major.NETWORKING -> return DeviceGuess("Network device", "devices_other")
+            BluetoothClass.Device.Major.WEARABLE -> return DeviceGuess("Wearable", "watch")
+            BluetoothClass.Device.Major.TOY -> return DeviceGuess("Toy", "toys")
+            BluetoothClass.Device.Major.HEALTH -> return DeviceGuess("Health device", "memory")
+        }
+
+        // Fall back to recognizable names only when CoD is unavailable/unclassified.
+        return when {
+            listOf("car audio", "car kit", "automotive").any { n.contains(it) } ->
+                DeviceGuess("Car audio", "bluetooth_audio")
+            listOf("buds", "earbud", "headphone", "headset", "airpods", "enco").any { n.contains(it) } ->
+                DeviceGuess("Headphones", "headset")
+            listOf("speaker", "soundbar", "sound bar", "jbl", "sony srs").any { n.contains(it) } ->
+                DeviceGuess("Speaker / audio", "speaker")
+            listOf("tv", "television", "bravia", "kd-", "lg sn").any { n.contains(it) } ->
+                DeviceGuess("TV / home audio", "tv")
+            listOf("desktop", "laptop", "pc", "windows", "macbook", "notebook").any { n.contains(it) } ->
+                DeviceGuess("Computer", "computer")
+            listOf("phone", "pixel", "iphone", "xperia", "oppo", "samsung", "redmi", "mi ").any { n.contains(it) } ->
+                DeviceGuess("Phone", "phone_android")
+            listOf("watch", "band", "fit", "wearable").any { n.contains(it) } ->
+                DeviceGuess("Wearable", "watch")
             else -> DeviceGuess("Unknown device", "devices_other")
         }
     }
