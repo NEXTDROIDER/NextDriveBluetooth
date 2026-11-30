@@ -1,35 +1,38 @@
 package com.nextdroider.nextdrive
 
 import android.Manifest
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothAdapter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import androidx.activity.ComponentActivity
 
 class MainActivity : ComponentActivity(), BluetoothManager.Listener {
     private lateinit var bluetooth: BluetoothManager
     private lateinit var drive: DriveController
     private lateinit var status: TextView
+    private lateinit var statusDot: View
     private lateinit var connectButton: Button
-    private lateinit var permissionButton: Button
+    private lateinit var permissionButton: TextView
 
-    private val bg = Color.rgb(14, 20, 28)
-    private val panel = Color.rgb(27, 39, 51)
-    private val blue = Color.rgb(36, 150, 237)
-    private val muted = Color.rgb(150, 170, 188)
-    private val red = Color.rgb(225, 65, 65)
+    private val bg = Color.rgb(10, 10, 11)          // #0A0A0B
+    private val surface = Color.rgb(18, 18, 21)      // #121215
+    private val line = Color.rgb(38, 38, 42)
+    private val text = Color.rgb(235, 235, 238)
+    private val muted = Color.rgb(113, 113, 122)     // #71717A
+    private val accent = Color.rgb(184, 196, 151)    // restrained sage
+    private val accentText = Color.rgb(16, 18, 14)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,88 +43,145 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(24), dp(20), dp(20))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
             setBackgroundColor(bg)
         }
-        val title = TextView(this).apply {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(28), dp(24), dp(28))
+            setBackgroundColor(bg)
+        }
+        scroll.addView(root)
+
+        // Brand/header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brand = TextView(this).apply {
             text = "NEXTDRIVE"
-            textSize = 28f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+            textSize = 22f
+            letterSpacing = -0.04f
+            setTextColor(text)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
-        root.addView(title, matchWrap())
-        val subtitle = TextView(this).apply {
-            text = "BLUETOOTH RC CONTROLLER"
-            textSize = 12f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
+        header.addView(brand, LinearLayout.LayoutParams(0, dp(36), 1f))
+        val version = label("BT  /  CLASSIC", 10, muted).apply { letterSpacing = 0.08f }
+        header.addView(version)
+        root.addView(header)
+
+        addSpace(root, 30)
+        root.addView(label("REMOTE CONTROL", 11, muted).apply { letterSpacing = 0.12f })
+        addSpace(root, 8)
+        root.addView(TextView(this).apply {
+            text = "Drive."
+            textSize = 38f
+            letterSpacing = -0.045f
+            setTextColor(text)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        })
+        addSpace(root, 20)
+
+        // Connection block: no nested card, just a quiet surface and a clear CTA.
+        val connection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = rounded(surface, 18, line, 1)
         }
-        root.addView(subtitle, matchWrap())
-        status = TextView(this).apply {
-            text = "Not connected"
-            textSize = 15f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(20), 0, dp(8))
+        val stateRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        statusDot = View(this).apply { background = rounded(muted, 50) }
+        stateRow.addView(statusDot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(10) })
+        status = label("Not connected", 13, muted)
+        stateRow.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+        stateRow.addView(label("HC-06", 11, muted).apply { typeface = Typeface.MONOSPACE })
+        connection.addView(stateRow)
+        addSpace(connection, 16)
+        connectButton = Button(this).apply {
+            text = "Connect device"
+            textSize = 14f
+            isAllCaps = false
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(accentText)
+            background = rounded(accent, 12)
+            minHeight = dp(54)
+            setPadding(dp(16), 0, dp(16), 0)
+            setOnClickListener { showPairedDevices() }
         }
-        root.addView(status, matchWrap())
+        connection.addView(connectButton, LinearLayout.LayoutParams(-1, dp(52)))
+        root.addView(connection, LinearLayout.LayoutParams(-1, -2))
 
-        connectButton = makeButton("CONNECT HC-06", blue)
-        connectButton.setOnClickListener { showPairedDevices() }
-        root.addView(connectButton, matchWrap())
-
-        permissionButton = makeButton("Bluetooth permissions", panel)
-        permissionButton.setOnClickListener { requestBluetoothPermissions() }
-        root.addView(permissionButton, matchWrap())
-
+        addSpace(root, 32)
+        sectionTitle(root, "SPEED", "Adjust output")
+        addSpace(root, 12)
         val speedRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
-        val minus = makeButton("−  SPEED", panel)
+        val minus = secondaryButton("−")
         minus.setOnClickListener { drive.speedDown() }
-        val plus = makeButton("+  SPEED", panel)
+        speedRow.addView(minus, LinearLayout.LayoutParams(dp(64), dp(52)))
+        val speedText = label("SPEED  /  −   +", 11, muted).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.04f
+        }
+        speedRow.addView(speedText, LinearLayout.LayoutParams(0, dp(52), 1f))
+        val plus = secondaryButton("+")
         plus.setOnClickListener { drive.speedUp() }
-        speedRow.addView(minus, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginEnd = dp(8) })
-        speedRow.addView(plus, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginStart = dp(8) })
-        root.addView(speedRow, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = dp(16) })
+        speedRow.addView(plus, LinearLayout.LayoutParams(dp(64), dp(52)))
+        root.addView(speedRow)
 
-        val grid = LinearLayout(this).apply {
+        addSpace(root, 32)
+        sectionTitle(root, "DIRECTION", "Hold to move")
+        addSpace(root, 14)
+
+        val dpad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        fun row(vararg specs: Pair<String, String>) {
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
+        fun addDpadRow(vararg items: Pair<String, String>) {
+            val row = LinearLayout(this@MainActivity).apply {
                 gravity = Gravity.CENTER
+                orientation = LinearLayout.HORIZONTAL
             }
-            specs.forEach { (label, command) ->
-                val b = makeButton(label, if (command == "S") red else panel)
-                if (command.isNotEmpty()) bindHold(b, command)
-                line.addView(b, LinearLayout.LayoutParams(dp(94), dp(76)).apply {
+            items.forEach { (caption, command) ->
+                val button = controlButton(caption)
+                if (command == "S") {
+                    button.setOnClickListener { send("S") }
+                } else if (command.isNotEmpty()) {
+                    bindHold(button, command)
+                }
+                row.addView(button, LinearLayout.LayoutParams(dp(88), dp(78)).apply {
                     setMargins(dp(5), dp(5), dp(5), dp(5))
                 })
             }
-            grid.addView(line)
+            dpad.addView(row)
         }
-        row("" to "", "▲\nF" to "F", "" to "")
-        row("◀\nL" to "L", "STOP" to "S", "▶\nR" to "R")
-        row("" to "", "▼\nB" to "B", "" to "")
-        root.addView(grid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        addDpadRow("" to "", "↑" to "F", "" to "")
+        addDpadRow("←" to "L", "STOP" to "S", "→" to "R")
+        addDpadRow("" to "", "↓" to "B", "" to "")
+        root.addView(dpad)
 
-        val note = TextView(this).apply {
-            text = "Commands: +  −  F  B  L  R  S"
-            textSize = 12f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, 0)
+        addSpace(root, 28)
+        root.addView(View(this).apply { background = solid(line) }, LinearLayout.LayoutParams(-1, dp(1)))
+        addSpace(root, 14)
+        root.addView(label("Controls send commands only while held.", 12, muted))
+        permissionButton = label("Bluetooth permissions", 12, muted).apply {
+            setPadding(0, dp(14), 0, dp(4))
+            setOnClickListener { requestBluetoothPermissions() }
         }
-        root.addView(note, matchWrap())
-        setContentView(root)
+        root.addView(permissionButton)
+        setContentView(scroll)
+    }
+
+    private fun sectionTitle(parent: LinearLayout, title: String, detail: String) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(label(title, 11, text).apply {
+            letterSpacing = 0.10f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(label(detail, 12, muted))
+        parent.addView(row)
     }
 
     private fun bindHold(button: Button, command: String) {
@@ -163,10 +223,10 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             return
         }
         if (!adapter.isEnabled) {
-            toast("Please turn Bluetooth on in Android settings")
+            toast("Turn Bluetooth on in Android settings")
             return
         }
-        val devices = try { adapter.bondedDevices.toList() } catch (e: SecurityException) { emptyList() }
+        val devices = try { adapter.bondedDevices.toList() } catch (_: SecurityException) { emptyList() }
         if (devices.isEmpty()) {
             toast("Pair HC-06 in Android Bluetooth settings first")
             return
@@ -182,34 +242,34 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
     private fun requestBluetoothPermissions() {
         val permissions = if (Build.VERSION.SDK_INT >= 31) {
             arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
-        } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
+        } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         val needed = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 100)
     }
 
-    private fun hasBluetoothPermissions(): Boolean {
-        return if (Build.VERSION.SDK_INT >= 31) {
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-        } else checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun hasBluetoothPermissions() = if (Build.VERSION.SDK_INT >= 31) {
+        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    } else checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onConnected(name: String) = runOnUiThread {
-        status.text = "Connected: $name"
-        status.setTextColor(Color.rgb(70, 210, 130))
-        connectButton.text = "SELECT DEVICE"
+        status.text = "Connected · $name"
+        status.setTextColor(accent)
+        statusDot.background = rounded(accent, 50)
+        connectButton.text = "Select another device"
         toast("Connected")
     }
 
     override fun onDisconnected(reason: String) = runOnUiThread {
-        status.text = "Disconnected"
+        status.text = "Not connected"
         status.setTextColor(muted)
+        statusDot.background = rounded(muted, 50)
+        connectButton.text = "Connect device"
     }
 
     override fun onError(message: String) = runOnUiThread {
-        status.text = message
-        status.setTextColor(red)
+        status.text = "Connection error"
+        status.setTextColor(text)
+        statusDot.background = rounded(muted, 50)
         toast(message)
     }
 
@@ -219,20 +279,49 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         super.onDestroy()
     }
 
-    private fun makeButton(text: String, color: Int): Button = Button(this).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(Color.WHITE)
+    private fun controlButton(caption: String) = Button(this).apply {
+        text = caption
+        textSize = if (caption == "STOP") 11f else 24f
+        letterSpacing = if (caption == "STOP") 0.08f else 0f
         isAllCaps = false
-        background = rounded(color, dp(14))
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(if (caption == "STOP") text else muted)
+        background = rounded(surface, 14, line, 1)
+        minHeight = 0
+        minWidth = 0
+        setPadding(0, 0, 0, 0)
     }
 
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = radius.toFloat()
+    private fun secondaryButton(caption: String) = Button(this).apply {
+        text = caption
+        textSize = 20f
+        isAllCaps = false
+        setTextColor(text)
+        background = rounded(bg, 12, line, 1)
+        minHeight = 0
+        minWidth = 0
+        setPadding(0, 0, 0, 0)
     }
 
-    private fun matchWrap() = LinearLayout.LayoutParams(-1, -2)
+    private fun label(value: String, size: Int, color: Int) = TextView(this).apply {
+        text = value
+        textSize = size.toFloat()
+        setTextColor(color)
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+
+    private fun addSpace(parent: LinearLayout, height: Int) {
+        parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null, strokeWidth: Int = 0) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null && strokeWidth > 0) setStroke(dp(strokeWidth), stroke)
+        }
+
+    private fun solid(color: Int) = GradientDrawable().apply { setColor(color) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }
