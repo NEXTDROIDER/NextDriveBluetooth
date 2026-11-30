@@ -49,21 +49,29 @@ jobs:
         with:
           script: |
             const tag = 'latest';
+            const ref = 'tags/' + tag;
             try {
-              await github.rest.git.deleteRef({
+              await github.rest.git.getRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                ref: 'tags/' + tag
+                ref
+              });
+              await github.rest.git.updateRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref,
+                sha: context.sha,
+                force: true
               });
             } catch (error) {
               if (error.status !== 404) throw error;
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: 'refs/' + ref,
+                sha: context.sha
+              });
             }
-            await github.rest.git.createRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: 'refs/tags/' + tag,
-              sha: context.sha
-            });
       - name: Publish rolling Debug release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
