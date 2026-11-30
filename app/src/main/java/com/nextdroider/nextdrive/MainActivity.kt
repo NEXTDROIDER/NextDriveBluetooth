@@ -2,6 +2,7 @@ package com.nextdroider.nextdrive
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -267,7 +268,8 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         devices.forEachIndexed { index, device ->
             val name = try { device.name ?: "Unnamed device" } catch (_: SecurityException) { "Unnamed device" }
             val address = device.address ?: ""
-            val isLikelyCar = name.contains("HC-06", true) || name.contains("HC06", true) || name.contains("YX", true)
+            val deviceType = guessDeviceType(name, device.bluetoothClass)
+            val isLikelyCar = deviceType.first == "Car controller"
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -311,16 +313,15 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
                 typeface = Typeface.MONOSPACE
                 maxLines = 1
             })
-            if (isLikelyCar) {
-                addSpace(info, 6)
-                info.addView(TextView(this).apply {
-                    text = "CAR CONTROLLER"
-                    textSize = 9f
-                    letterSpacing = 0.08f
-                    setTextColor(accent)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                })
-            }
+            addSpace(info, 6)
+            info.addView(TextView(this).apply {
+                text = deviceType.first.uppercase()
+                textSize = 9f
+                letterSpacing = 0.07f
+                setTextColor(if (isLikelyCar) accent else muted)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                maxLines = 1
+            })
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(TextView(this).apply {
                 text = "›"
@@ -376,6 +377,45 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             )
         }
         dialog.show()
+    }
+
+    // Best-effort guess based on the Bluetooth name and advertised class.
+    // It is only a hint: Bluetooth metadata may be missing or incorrect.
+    private fun guessDeviceType(name: String, bluetoothClass: BluetoothClass?): Pair<String, String> {
+        val n = name.lowercase()
+        when {
+            listOf("hc-05", "hc-06", "hc06", "hc05", "arduino", "esp32", "esp8266",
+                "robot", "robocode", "rc car", "controller", "gamepad", "joystick").any { n.contains(it) } ->
+                return "Car controller" to "Likely controller"
+            listOf("car audio", "car kit", "automotive").any { n.contains(it) } ->
+                return "Car audio" to "Name match"
+            listOf("buds", "earbud", "headphone", "headset", "airpods", "enco").any { n.contains(it) } ->
+                return "Headphones" to "Name match"
+            listOf("speaker", "soundbar", "sound bar", "jbl", "sony srs").any { n.contains(it) } ->
+                return "Speaker / audio" to "Name match"
+            listOf("tv", "television", "bravia", "kd-", "lg sn", "soundbar").any { n.contains(it) } ->
+                return "TV / home audio" to "Name match"
+            listOf("desktop", "laptop", "pc", "windows", "macbook", "notebook").any { n.contains(it) } ->
+                return "Computer" to "Name match"
+            listOf("phone", "pixel", "iphone", "xperia", "oppo", "samsung", "redmi", "mi ").any { n.contains(it) } ->
+                return "Phone" to "Name match"
+            listOf("watch", "band", "fit", "wearable").any { n.contains(it) } ->
+                return "Wearable" to "Name match"
+        }
+
+        val major = try { bluetoothClass?.majorDeviceClass } catch (_: SecurityException) { null }
+        return when (major) {
+            BluetoothClass.Device.Major.COMPUTER -> "Computer" to "Bluetooth class"
+            BluetoothClass.Device.Major.PHONE -> "Phone" to "Bluetooth class"
+            BluetoothClass.Device.Major.AUDIO_VIDEO -> "Audio / video" to "Bluetooth class"
+            BluetoothClass.Device.Major.PERIPHERAL -> "Peripheral / controller" to "Bluetooth class"
+            BluetoothClass.Device.Major.IMAGING -> "Printer / imaging" to "Bluetooth class"
+            BluetoothClass.Device.Major.NETWORKING -> "Network device" to "Bluetooth class"
+            BluetoothClass.Device.Major.WEARABLE -> "Wearable" to "Bluetooth class"
+            BluetoothClass.Device.Major.TOY -> "Toy" to "Bluetooth class"
+            BluetoothClass.Device.Major.HEALTH -> "Health device" to "Bluetooth class"
+            else -> "Unknown device type" to "Not enough information"
+        }
     }
 
     private fun requestBluetoothPermissions() {
