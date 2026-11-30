@@ -3,6 +3,37 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val materialIconNames = listOf(
+    "bluetooth", "gamepad", "bluetooth_audio", "headset", "speaker",
+    "tv", "computer", "phone_android", "watch", "toys",
+    "local_printshop", "devices_other", "tablet_android", "memory"
+)
+
+val downloadMaterialIcons by tasks.registering {
+    val outputDir = layout.projectDirectory.dir("src/main/res/drawable-nodpi")
+    outputs.dir(outputDir)
+    doLast {
+        val dir = outputDir.asFile
+        dir.mkdirs()
+        materialIconNames.forEach { icon ->
+            val target = dir.resolve("mi_${icon}.png")
+            if (!target.exists() || target.length() == 0L) {
+                val url = java.net.URL("https://raw.githubusercontent.com/material-icons/material-icons-png/master/png/white/${icon}/baseline.png")
+                url.openConnection().apply {
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                }.getInputStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadMaterialIcons)
+}
+
 android {
     namespace = "com.nextdroider.nextdrive"
     compileSdk = 35
