@@ -35,7 +35,9 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
     private val muted = Color.rgb(113, 113, 122)     // #71717A
     private val accent = Color.rgb(184, 196, 151)    // restrained sage
     private val accentText = Color.rgb(16, 18, 14)
-\n    private data class DeviceGuess(val title: String, val icon: String)\n
+
+    private data class DeviceGuess(val title: String, val icon: String)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bluetooth = BluetoothManager(this, this)
