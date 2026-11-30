@@ -1,3 +1,6 @@
+import java.net.URL
+import java.net.HttpURLConnection
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -18,12 +21,21 @@ val downloadMaterialIcons by tasks.registering {
         materialIconNames.forEach { icon ->
             val target = dir.resolve("mi_${icon}.png")
             if (!target.exists() || target.length() == 0L) {
-                val url = java.net.URL("https://raw.githubusercontent.com/material-icons/material-icons-png/master/png/white/${icon}/baseline.png")
-                url.openConnection().apply {
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                }.getInputStream().use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
+                val connection = URL(
+                    "https://raw.githubusercontent.com/material-icons/material-icons-png/master/png/white/${icon}/baseline.png"
+                ).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                connection.requestMethod = "GET"
+                try {
+                    connection.inputStream.use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    if (target.length() == 0L) {
+                        throw GradleException("Downloaded Material icon is empty: ${icon}")
+                    }
+                } finally {
+                    connection.disconnect()
                 }
             }
         }
