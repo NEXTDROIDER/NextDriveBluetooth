@@ -262,6 +262,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         val divider = View(this).apply { background = solid(line) }
         dialogRoot.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
 
+        lateinit var dialog: android.app.AlertDialog
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         devices.forEachIndexed { index, device ->
             val name = try { device.name ?: "Unnamed device" } catch (_: SecurityException) { "Unnamed device" }
@@ -363,7 +364,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         footer.addView(cancel)
         dialogRoot.addView(footer)
 
-        val dialog = android.app.AlertDialog.Builder(this)
+        dialog = android.app.AlertDialog.Builder(this)
             .setView(dialogRoot)
             .create()
         cancel.setOnClickListener { dialog.dismiss() }
