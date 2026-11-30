@@ -226,17 +226,155 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             toast("Turn Bluetooth on in Android settings")
             return
         }
-        val devices = try { adapter.bondedDevices.toList() } catch (_: SecurityException) { emptyList() }
+        val devices = try { adapter.bondedDevices.toList().sortedBy { it.name ?: "" } } catch (_: SecurityException) { emptyList() }
         if (devices.isEmpty()) {
             toast("Pair HC-06 in Android Bluetooth settings first")
             return
         }
-        val names = devices.map { (it.name ?: "Unknown device") + "\n" + it.address }.toTypedArray()
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Paired devices")
-            .setItems(names) { _, which -> bluetooth.connect(devices[which]) }
-            .setNegativeButton("Cancel", null)
-            .show()
+
+        val dialogRoot = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(10))
+            setBackgroundColor(Color.rgb(17, 17, 19))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(18))
+        }
+        val eyebrow = label("BLUETOOTH  /  CLASSIC", 10, accent).apply {
+            letterSpacing = 0.12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        header.addView(eyebrow)
+        addSpace(header, 8)
+        header.addView(TextView(this).apply {
+            text = "Choose a device"
+            textSize = 24f
+            letterSpacing = -0.03f
+            setTextColor(primaryText)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        })
+        addSpace(header, 5)
+        header.addView(label("Select a paired device to connect.", 13, muted))
+        dialogRoot.addView(header)
+
+        val divider = View(this).apply { background = solid(line) }
+        dialogRoot.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        devices.forEachIndexed { index, device ->
+            val name = try { device.name ?: "Unnamed device" } catch (_: SecurityException) { "Unnamed device" }
+            val address = device.address ?: ""
+            val isLikelyCar = name.contains("HC-06", true) || name.contains("HC06", true) || name.contains("YX", true)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(10), dp(12))
+                background = rounded(surface, 14, line, 1)
+                isClickable = true
+                isFocusable = true
+            }
+
+            val iconBox = LinearLayout(this).apply {
+                gravity = Gravity.CENTER
+                background = rounded(Color.rgb(29, 31, 29), 11)
+            }
+            iconBox.addView(TextView(this).apply {
+                text = "ᛒ"
+                textSize = 21f
+                setTextColor(accent)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                gravity = Gravity.CENTER
+            })
+            row.addView(iconBox, LinearLayout.LayoutParams(dp(42), dp(42)))
+            
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, dp(8), 0)
+            }
+            info.addView(TextView(this).apply {
+                text = name
+                textSize = 14f
+                setTextColor(primaryText)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            addSpace(info, 4)
+            info.addView(TextView(this).apply {
+                text = address
+                textSize = 11f
+                setTextColor(muted)
+                typeface = Typeface.MONOSPACE
+                maxLines = 1
+            })
+            if (isLikelyCar) {
+                addSpace(info, 6)
+                info.addView(TextView(this).apply {
+                    text = "CAR CONTROLLER"
+                    textSize = 9f
+                    letterSpacing = 0.08f
+                    setTextColor(accent)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                })
+            }
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply {
+                text = "›"
+                textSize = 24f
+                setTextColor(muted)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(20), dp(30)))
+            row.setOnClickListener {
+                dialog.dismiss()
+                bluetooth.connect(device)
+            }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(8)
+            })
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(list)
+        }
+        dialogRoot.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(14), 0, dp(2))
+        }
+        footer.addView(label("${devices.size} PAIRED DEVICES", 10, muted).apply {
+            letterSpacing = 0.08f
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val cancel = TextView(this).apply {
+            text = "CANCEL"
+            textSize = 12f
+            letterSpacing = 0.06f
+            setTextColor(accent)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(12), dp(8), dp(12))
+        }
+        footer.addView(cancel)
+        dialogRoot.addView(footer)
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(dialogRoot)
+            .create()
+        cancel.setOnClickListener { dialog.dismiss() }
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(rounded(Color.rgb(17, 17, 19), 22, line, 1))
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.90f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.78f).toInt()
+            )
+        }
+        dialog.show()
     }
 
     private fun requestBluetoothPermissions() {
