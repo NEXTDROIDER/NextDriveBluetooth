@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             isAllCaps = false
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(accentText)
-            background = rounded(accent, 12)
+            background = pressedRounded(accent, Color.rgb(145, 154, 118), 12)
             minHeight = dp(54)
             setPadding(dp(16), 0, dp(16), 0)
             setOnClickListener { showPairedDevices() }
@@ -473,7 +474,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         isAllCaps = false
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(if (caption == "STOP") primaryText else muted)
-        background = rounded(surface, 14, line, 1)
+        background = pressedRounded(surface, Color.rgb(8, 8, 9), 14, line, 1)
         minHeight = 0
         minWidth = 0
         setPadding(0, 0, 0, 0)
@@ -484,7 +485,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         textSize = 20f
         isAllCaps = false
         setTextColor(primaryText)
-        background = rounded(bg, 12, line, 1)
+        background = pressedRounded(bg, Color.rgb(3, 3, 4), 12, line, 1)
         minHeight = 0
         minWidth = 0
         setPadding(0, 0, 0, 0)
@@ -507,6 +508,23 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             cornerRadius = dp(radius).toFloat()
             if (stroke != null && strokeWidth > 0) setStroke(dp(strokeWidth), stroke)
         }
+
+    private fun pressedRounded(
+        normalColor: Int,
+        pressedColor: Int,
+        radius: Int,
+        stroke: Int? = null,
+        strokeWidth: Int = 0
+    ) = StateListDrawable().apply {
+        addState(
+            intArrayOf(android.R.attr.state_pressed),
+            rounded(pressedColor, radius, stroke, strokeWidth)
+        )
+        addState(
+            intArrayOf(),
+            rounded(normalColor, radius, stroke, strokeWidth)
+        )
+    }
 
     private fun solid(color: Int) = GradientDrawable().apply { setColor(color) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
