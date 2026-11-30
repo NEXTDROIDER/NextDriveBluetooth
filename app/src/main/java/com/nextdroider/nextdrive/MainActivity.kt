@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -34,7 +35,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
     private val muted = Color.rgb(113, 113, 122)     // #71717A
     private val accent = Color.rgb(184, 196, 151)    // restrained sage
     private val accentText = Color.rgb(16, 18, 14)
-
+\n    private data class DeviceGuess(val title: String, val icon: String)\n
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bluetooth = BluetoothManager(this, this)
@@ -269,7 +270,7 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             val name = try { device.name ?: "Unnamed device" } catch (_: SecurityException) { "Unnamed device" }
             val address = device.address ?: ""
             val deviceType = guessDeviceType(name, device.bluetoothClass)
-            val isLikelyCar = deviceType.first == "Car controller"
+            val isLikelyCar = deviceType.title == "Car controller"
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -283,14 +284,14 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
                 gravity = Gravity.CENTER
                 background = rounded(Color.rgb(29, 31, 29), 11)
             }
-            iconBox.addView(TextView(this).apply {
-                text = "ᛒ"
-                textSize = 21f
-                setTextColor(accent)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            }, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                gravity = Gravity.CENTER
-            })
+            val iconResource = resources.getIdentifier("mi_${deviceType.icon}", "drawable", packageName)
+                .takeIf { it != 0 } ?: resources.getIdentifier("mi_bluetooth", "drawable", packageName)
+            iconBox.addView(ImageView(this).apply {
+                setImageResource(iconResource)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                imageTintList = android.content.res.ColorStateList.valueOf(primaryText)
+            }, LinearLayout.LayoutParams(dp(42), dp(42)))
             row.addView(iconBox, LinearLayout.LayoutParams(dp(42), dp(42)))
             
             val info = LinearLayout(this).apply {
@@ -298,28 +299,27 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
                 setPadding(dp(12), 0, dp(8), 0)
             }
             info.addView(TextView(this).apply {
-                text = name
+                text = deviceType.title
                 textSize = 14f
                 setTextColor(primaryText)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            addSpace(info, 4)
+            addSpace(info, 3)
             info.addView(TextView(this).apply {
-                text = address
+                text = name
                 textSize = 11f
                 setTextColor(muted)
-                typeface = Typeface.MONOSPACE
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            addSpace(info, 6)
+            addSpace(info, 5)
             info.addView(TextView(this).apply {
-                text = deviceType.first.uppercase()
-                textSize = 9f
-                letterSpacing = 0.07f
-                setTextColor(if (isLikelyCar) accent else muted)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                text = address
+                textSize = 10f
+                setTextColor(muted)
+                typeface = Typeface.MONOSPACE
                 maxLines = 1
             })
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
@@ -381,40 +381,40 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
 
     // Best-effort guess based on the Bluetooth name and advertised class.
     // It is only a hint: Bluetooth metadata may be missing or incorrect.
-    private fun guessDeviceType(name: String, bluetoothClass: BluetoothClass?): Pair<String, String> {
+    private fun guessDeviceType(name: String, bluetoothClass: BluetoothClass?): DeviceGuess {
         val n = name.lowercase()
         when {
             listOf("hc-05", "hc-06", "hc06", "hc05", "arduino", "esp32", "esp8266",
                 "robot", "robocode", "rc car", "controller", "gamepad", "joystick").any { n.contains(it) } ->
-                return "Car controller" to "Likely controller"
+                return DeviceGuess("Robot / car controller", "gamepad")
             listOf("car audio", "car kit", "automotive").any { n.contains(it) } ->
-                return "Car audio" to "Name match"
+                return DeviceGuess("Car audio", "bluetooth_audio")
             listOf("buds", "earbud", "headphone", "headset", "airpods", "enco").any { n.contains(it) } ->
-                return "Headphones" to "Name match"
+                return DeviceGuess("Headphones", "headset")
             listOf("speaker", "soundbar", "sound bar", "jbl", "sony srs").any { n.contains(it) } ->
-                return "Speaker / audio" to "Name match"
+                return DeviceGuess("Speaker / audio", "speaker")
             listOf("tv", "television", "bravia", "kd-", "lg sn", "soundbar").any { n.contains(it) } ->
-                return "TV / home audio" to "Name match"
+                return DeviceGuess("TV / home audio", "tv")
             listOf("desktop", "laptop", "pc", "windows", "macbook", "notebook").any { n.contains(it) } ->
-                return "Computer" to "Name match"
+                return DeviceGuess("Computer", "computer")
             listOf("phone", "pixel", "iphone", "xperia", "oppo", "samsung", "redmi", "mi ").any { n.contains(it) } ->
-                return "Phone" to "Name match"
+                return DeviceGuess("Phone", "phone_android")
             listOf("watch", "band", "fit", "wearable").any { n.contains(it) } ->
-                return "Wearable" to "Name match"
+                return DeviceGuess("Wearable", "watch")
         }
 
         val major = try { bluetoothClass?.majorDeviceClass } catch (_: SecurityException) { null }
         return when (major) {
-            BluetoothClass.Device.Major.COMPUTER -> "Computer" to "Bluetooth class"
-            BluetoothClass.Device.Major.PHONE -> "Phone" to "Bluetooth class"
-            BluetoothClass.Device.Major.AUDIO_VIDEO -> "Audio / video" to "Bluetooth class"
-            BluetoothClass.Device.Major.PERIPHERAL -> "Peripheral / controller" to "Bluetooth class"
-            BluetoothClass.Device.Major.IMAGING -> "Printer / imaging" to "Bluetooth class"
-            BluetoothClass.Device.Major.NETWORKING -> "Network device" to "Bluetooth class"
-            BluetoothClass.Device.Major.WEARABLE -> "Wearable" to "Bluetooth class"
-            BluetoothClass.Device.Major.TOY -> "Toy" to "Bluetooth class"
-            BluetoothClass.Device.Major.HEALTH -> "Health device" to "Bluetooth class"
-            else -> "Unknown device type" to "Not enough information"
+            BluetoothClass.Device.Major.COMPUTER -> DeviceGuess("Computer", "computer")
+            BluetoothClass.Device.Major.PHONE -> DeviceGuess("Phone", "phone_android")
+            BluetoothClass.Device.Major.AUDIO_VIDEO -> DeviceGuess("Audio / video", "bluetooth_audio")
+            BluetoothClass.Device.Major.PERIPHERAL -> DeviceGuess("Peripheral / controller", "gamepad")
+            BluetoothClass.Device.Major.IMAGING -> DeviceGuess("Printer / imaging", "local_printshop")
+            BluetoothClass.Device.Major.NETWORKING -> DeviceGuess("Network device", "devices_other")
+            BluetoothClass.Device.Major.WEARABLE -> DeviceGuess("Wearable", "watch")
+            BluetoothClass.Device.Major.TOY -> DeviceGuess("Toy", "toys")
+            BluetoothClass.Device.Major.HEALTH -> DeviceGuess("Health device", "memory")
+            else -> DeviceGuess("Unknown device", "devices_other")
         }
     }
 
