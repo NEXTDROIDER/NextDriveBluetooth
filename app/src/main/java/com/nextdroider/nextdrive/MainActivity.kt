@@ -117,24 +117,19 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
         root.addView(connection, LinearLayout.LayoutParams(-1, -2))
 
         addSpace(root, 32)
-        sectionTitle(root, "SPEED", "Adjust output")
+        sectionTitle(root, "SPEED", "Configured on Arduino")
         addSpace(root, 12)
-        val speedRow = LinearLayout(this).apply {
+        val speedInfo = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = rounded(surface, 12, line, 1)
         }
-        val minus = secondaryButton("−")
-        minus.setOnClickListener { drive.speedDown() }
-        speedRow.addView(minus, LinearLayout.LayoutParams(dp(64), dp(52)))
-        val speedText = label("SPEED  /  −   +", 11, muted).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.04f
-        }
-        speedRow.addView(speedText, LinearLayout.LayoutParams(0, dp(52), 1f))
-        val plus = secondaryButton("+")
-        plus.setOnClickListener { drive.speedUp() }
-        speedRow.addView(plus, LinearLayout.LayoutParams(dp(64), dp(52)))
-        root.addView(speedRow)
+        speedInfo.addView(label("FIXED SPEED", 11, muted), LinearLayout.LayoutParams(0, -2, 1f))
+        speedInfo.addView(label("160 / 255", 14, primaryText).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        })
+        root.addView(speedInfo)
 
         addSpace(root, 32)
         sectionTitle(root, "DIRECTION", "Hold to move")
@@ -162,9 +157,9 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             }
             dpad.addView(row)
         }
-        addDpadRow("" to "", "↑" to "F", "" to "")
+        addDpadRow("↖" to "G", "↑" to "F", "↗" to "I")
         addDpadRow("←" to "L", "STOP" to "S", "→" to "R")
-        addDpadRow("" to "", "↓" to "B", "" to "")
+        addDpadRow("↙" to "H", "↓" to "B", "↘" to "J")
         root.addView(dpad)
 
         addSpace(root, 28)
@@ -213,6 +208,10 @@ class MainActivity : ComponentActivity(), BluetoothManager.Listener {
             "B" -> drive.backward()
             "L" -> drive.left()
             "R" -> drive.right()
+            "G" -> bluetooth.send("G")
+            "I" -> bluetooth.send("I")
+            "H" -> bluetooth.send("H")
+            "J" -> bluetooth.send("J")
             "S" -> drive.stop()
         }
     }
